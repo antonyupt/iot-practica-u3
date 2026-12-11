@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estacionamiento IoT - UPT</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
+<style>
+body{font-family:system-ui,Arial;background:#f4f5f7;margin:0;padding:24px;color:#222}
+h1{margin:0 0 4px}.sub{color:#666;margin-bottom:16px}
+#res{display:flex;gap:12px;margin-bottom:16px}
+.k{background:#fff;border-radius:10px;padding:12px 18px;box-shadow:0 1px 3px #0002}
+.k b{font-size:28px;display:block}
+.lot{background:#555;border-radius:12px;padding:16px;max-width:620px}
+.row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.road{height:46px}
+.sp{height:110px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:700;border:3px solid #fff8}
+.libre{background:#2e9e4f}.ocupado{background:#c0392b}.sp small{font-weight:400}
+#st{font-size:13px;margin-top:12px;color:#666}
+</style></head><body>
+<h1>Estacionamiento – 8 espacios</h1><div class="sub">ESP32 + Wokwi · actualización en tiempo real (MQTT)</div>
+<div id="res"><div class="k"><b id="libres">–</b>Libres</div><div class="k"><b id="ocup">–</b>Ocupados</div></div>
+<div class="lot"><div class="row" id="top"></div><div class="road"></div><div class="row" id="bot"></div></div>
+<div id="st">Conectando…</div>
+<script>
+const TOPIC="upt/iot/u3/a74c2d61/parking"; // igual al del sketch
+const mk=(i)=>`<div class="sp libre" id="s${i}">${i}<small>LIBRE</small></div>`;
+top_=[1,2,3,4].map(mk).join("");bot_=[5,6,7,8].map(mk).join("");
+document.getElementById("top").innerHTML=top_;document.getElementById("bot").innerHTML=bot_;
+const c=mqtt.connect("wss://broker.emqx.io:8084/mqtt");
+c.on("connect",()=>{document.getElementById("st").textContent="Conectado al broker";c.subscribe(TOPIC)});
+c.on("error",e=>document.getElementById("st").textContent="Error: "+e.message);
+c.on("message",(t,m)=>{const d=JSON.parse(m.toString());
+ for(let i=0;i<8;i++){const o=(d.mask>>i)&1;const e=document.getElementById("s"+(i+1));e.className="sp "+(o?"ocupado":"libre");e.innerHTML=(i+1)+"<small>"+(o?"OCUPADO":"LIBRE")+"</small>"}
+ document.getElementById("libres").textContent=d.free;document.getElementById("ocup").textContent=8-d.free;
+ document.getElementById("st").textContent="Última actualización: "+new Date().toLocaleTimeString()});
+</script></body></html>
