@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reservorio IoT - UPT</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
+<style>
+body{font-family:system-ui,Arial;background:#f4f5f7;margin:0;padding:24px;color:#222}
+h1{margin:0 0 4px}.sub{color:#666;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:200px 1fr;gap:20px;max-width:820px}
+.tank{position:relative;height:320px;border:4px solid #345;border-top:none;border-radius:0 0 14px 14px;background:#fff;overflow:hidden}
+#water{position:absolute;bottom:0;left:0;right:0;height:0;background:#2f80c9;transition:height .6s}
+#pt{position:absolute;top:44%;width:100%;text-align:center;font:700 34px system-ui;color:#123;text-shadow:0 0 6px #fff}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.k{background:#fff;border-radius:10px;padding:10px 14px;box-shadow:0 1px 3px #0002}.k b{font-size:22px;display:block}
+.on{color:#fff;background:#2e9e4f}.off{color:#fff;background:#888}.alm{background:#c0392b;color:#fff}
+.k.on b,.k.off b,.k.alm b{color:#fff}
+.btns{margin-top:14px;background:#fff;border-radius:10px;padding:12px 14px;box-shadow:0 1px 3px #0002}
+button{padding:9px 14px;border:0;border-radius:8px;margin:4px 6px 4px 0;font-weight:600;cursor:pointer;background:#345;color:#fff}
+button.g{background:#2e9e4f}button.r{background:#c0392b}
+input{width:60px;padding:6px}#st{font-size:13px;color:#666;margin-top:10px}
+</style></head><body>
+<h1>Reservorio de riego</h1><div class="sub">Tronco 6×3 m (arriba) · 5×2 m (fondo) · prof. 2 m · Volumen máx. 27.67 m³</div>
+<div class="grid">
+ <div class="tank"><div id="water"></div><div id="pt">–</div></div>
+ <div>
+  <div class="cards">
+   <div class="k"><b id="vol">–</b>Volumen (m³)</div><div class="k"><b id="lts">–</b>Litros</div><div class="k"><b id="alt">–</b>Altura agua (cm)</div>
+   <div class="k"><b id="dist">–</b>Distancia sensor (cm)</div><div class="k" id="kf"><b id="fill">–</b>Válv. llenado</div>
+   <div class="k" id="kr"><b id="riego">–</b>Válv. riego/vaciado</div><div class="k" id="ka"><b id="alarma">–</b>Alarma &gt; 92 %</div>
+   <div class="k"><b id="modo">–</b>Modo riego</div><div class="k"><b id="hora">–</b>Día / hora</div>
+  </div>
+  <div class="btns"><b>Control manual válvula de vaciado</b><br>
+   <button class="g" onclick="cmd('RIEGO:ON')">ABRIR</button><button class="r" onclick="cmd('RIEGO:OFF')">CERRAR</button><button onclick="cmd('RIEGO:AUTO')">AUTO (L-M-V)</button></div>
+  <div class="btns"><b>Simular día/hora (solo para la demo)</b><br>
+   Día <input id="sd" type="number" min="0" max="6" value="1"> (0=Dom … 6=Sáb) Hora <input id="sh" type="number" min="0" max="23" value="6">
+   <button onclick="cmd('SIM:'+sd.value+','+sh.value)">Aplicar</button><button onclick="cmd('SIM:OFF')">Reloj real</button></div>
+  <div id="st">Conectando…</div>
+ </div></div>
+<script>
+const BASE="upt/iot/reservorio-2020067577/"; // debe ser igual al del ESP32
+const DIAS=["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"],MODOS=["AUTO","MANUAL ABIERTA","MANUAL CERRADA"];
+const $=id=>document.getElementById(id);
+const c=mqtt.connect("wss://broker.hivemq.com:8884/mqtt");
+c.on("connect",()=>{$("st").textContent="Conectado al broker";c.subscribe(BASE+"estado")});
+c.on("error",e=>$("st").textContent="Error: "+e.message);
+function cmd(x){c.publish(BASE+"cmd",x)}
+function st(id,on,t1,t2){$(id).className="k "+(on?"on":"off");}
+c.on("message",(t,m)=>{const d=JSON.parse(m.toString());
+ $("water").style.height=d.pct+"%";$("pt").textContent=d.pct.toFixed(1)+"%";
+ $("vol").textContent=d.vol.toFixed(2);$("lts").textContent=Math.round(d.vol*1000);
+ $("alt").textContent=d.h.toFixed(1);$("dist").textContent=d.d.toFixed(1);
+ $("fill").textContent=d.fill?"ABIERTA":"CERRADA";$("kf").className="k "+(d.fill?"on":"off");
+ $("riego").textContent=d.riego?"ABIERTA":"CERRADA";$("kr").className="k "+(d.riego?"on":"off");
+ $("alarma").textContent=d.alarma?"ACTIVA":"normal";$("ka").className="k "+(d.alarma?"alm":"");
+ $("modo").textContent=MODOS[d.modo];$("hora").textContent=DIAS[d.dia]+" "+d.hora+":00"+(d.sim?" (sim)":"");
+ $("st").textContent="Última actualización: "+new Date().toLocaleTimeString()});
+</script></body></html>
